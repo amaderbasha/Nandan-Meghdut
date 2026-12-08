@@ -275,11 +275,11 @@ main.rb{grid-template-columns:280px minmax(0,1fr) 326px}
 #ui55 .fchips55 button{font-size:11.5px;padding-left:3px;padding-right:3px}
 #modeTabs{display:none}
 @media(max-width:780px){
- #modeTabs{display:flex;gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:60;background:rgba(255,255,255,.96);border-top:1px solid #dce2e7;
-  padding:8px max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));box-shadow:0 -2px 10px #0000000f}
+ #modeTabs{display:flex;gap:6px;position:fixed;left:0;right:0;top:0;z-index:60;background:rgba(255,255,255,.96);border-bottom:1px solid #dce2e7;
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));box-shadow:0 2px 10px #0000000f}
  #modeTabs button{flex:1;min-width:0;border:1px solid #c9d4de;background:#fff;color:#23384a;border-radius:8px;padding:9px 4px;font:600 13px -apple-system,BlinkMacSystemFont,sans-serif}
  #modeTabs button.active{background:#23465f;border-color:#23465f;color:#fff}
- body{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+ body{padding-top:calc(62px + env(safe-area-inset-top,0px))}
 }
 </style>
 <header><h1>Nandan Meghdut — Interactive 3D | Coordinated model</h1><div class="meta" id="metaLine">G+8 · Architectural, structural &amp; plumbing · One shared geometry · <span id="nmVarLbl">Structure Rev 2.1</span> · 5 Dec 2026 · Coordination review model</div></header>
@@ -2301,6 +2301,10 @@ function accessDoorLeaves(){const Ly=L.get('Internal service access panels');if(
   const st=m.userData.storey,ffl=st==='GF'?FFL.GF:FFL[st];
   const leaf=new Set();for(const [r,b] of bb){const dx=(b[3]-b[0])*FT,dy=(b[4]-b[1])*FT,dz=(b[5]-b[2])*FT,th=Math.min(dx,dz),w=Math.max(dx,dz);
    if(th>1.1&&th<1.7&&dy>20&&dy<31&&w>10&&ffl!==undefined&&b[1]*FT>ffl+70)leaf.add(r);}
+  const heads=[];for(const [r,b] of bb){const dx=(b[3]-b[0])*FT,dy=(b[4]-b[1])*FT,dz=(b[5]-b[2])*FT;if(dy<0.05&&Math.max(dx,dz)>10&&Math.min(dx,dz)>1&&ffl!==undefined&&b[1]*FT>ffl+70)heads.push(b);}
+  if(heads.length){const pos=[],idx=[];for(const b of heads){const g=new THREE.BoxGeometry(b[3]-b[0],3/FT,b[5]-b[2]);g.translate((b[0]+b[3])/2,b[1]+1.5/FT,(b[2]+b[5])/2);const o=pos.length/3;for(const v of g.attributes.position.array)pos.push(v);for(const i of g.index.array)idx.push(i+o);g.dispose();}
+   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));G.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));G.computeBoundingBox();G.computeBoundingSphere();
+   const q=new THREE.Mesh(G,m.material);q.castShadow=m.castShadow;q.receiveShadow=true;q.matrixAutoUpdate=false;q.userData={layer:m.userData.layer,storey:st,mem:m.userData.mem,color:m.userData.color,mc:m.userData.mc};scene.add(q);Ly.meshes.push(q);window.__doorHeads=(window.__doorHeads||0)+heads.length;}
   if(!leaf.size)continue;const keep=[],out=[];for(let t=0;t<T;t++){(leaf.has(f(v2[I[3*t]]))?out:keep).push(I[3*t],I[3*t+1],I[3*t+2]);}
   const A=I instanceof Uint32Array?Uint32Array:Uint16Array;g.setIndex(new THREE.BufferAttribute(new A(keep),1));
   const g2=new THREE.BufferGeometry();g2.setAttribute('position',p);g2.setIndex(new THREE.BufferAttribute(new A(out),1));g2.computeBoundingBox();g2.computeBoundingSphere();
@@ -2308,6 +2312,24 @@ function accessDoorLeaves(){const Ly=L.get('Internal service access panels');if(
   scene.add(q);Ly.meshes.push(q);n+=leaf.size;}
  return n;}
 window.__doorLeaves=accessDoorLeaves();
+
+// 9 Dec (owner): Brick option - north planter walls under the windows and the terrace are brick (external-wall layer)
+function northPlinthBrick(){if(NM_VAR.opt!=='B')return 0;const W=L.get('S-15 — RC façade infill panels');if(!W)return 0;let n=0;
+ const R=L.get('North planter rims — 18 in, flush with C1/C2/C3');if(R){for(const m of R.meshes){m.userData.layer=W.meshes[0]?W.meshes[0].userData.layer:'S-15 — RC façade infill panels';W.meshes.push(m);n++;}R.meshes.length=0;R.count=0;}
+ const F=L.get('Fair-faced concrete');if(!F)return n;
+ for(const m of F.meshes.slice()){const g=m.geometry,p=g.attributes.position,ix=g.index;if(!ix)continue;const I=ix.array,T=I.length/3;
+  const par=new Int32Array(p.count).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};
+  const key=new Map();const v2=new Int32Array(p.count);for(let i=0;i<p.count;i++){const k=Math.round(p.getX(i)*192)+','+Math.round(p.getY(i)*192)+','+Math.round(p.getZ(i)*192);if(!key.has(k))key.set(k,i);v2[i]=key.get(k);}
+  for(let t=0;t<T;t++){const a=f(v2[I[3*t]]),b=f(v2[I[3*t+1]]),c=f(v2[I[3*t+2]]);par[b]=a;par[f(c)]=a;}
+  const bb=new Map();for(let i=0;i<p.count;i++){const r=f(v2[i]);let b=bb.get(r);if(!b){b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];bb.set(r,b);}const x=p.getX(i),y=p.getY(i),z=p.getZ(i);b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],x);b[4]=Math.max(b[4],y);b[5]=Math.max(b[5],z);}
+  const sel=new Set();for(const [r,b] of bb)if(b[5]*FT<=30&&(b[4]-b[1])*FT<=30&&(b[3]-b[0])*FT>12)sel.add(r);
+  if(!sel.size)continue;const keep=[],out=[];for(let t=0;t<T;t++){(sel.has(f(v2[I[3*t]]))?out:keep).push(I[3*t],I[3*t+1],I[3*t+2]);}
+  const A=I instanceof Uint32Array?Uint32Array:Uint16Array;g.setIndex(new THREE.BufferAttribute(new A(keep),1));
+  const g2=new THREE.BufferGeometry();g2.setAttribute('position',p);g2.setIndex(new THREE.BufferAttribute(new A(out),1));g2.computeBoundingBox();g2.computeBoundingSphere();
+  const q=new THREE.Mesh(g2,m.material);q.castShadow=true;q.receiveShadow=true;q.matrixAutoUpdate=false;q.userData={layer:'S-15 — RC façade infill panels',storey:m.userData.storey,mem:null,color:m.userData.color,mc:m.userData.mc};
+  scene.add(q);W.meshes.push(q);n+=sel.size;}
+ return n;}
+window.__northBrick=northPlinthBrick();
 
 // 9 Dec (owner): wall cabinet over the dining basin, as the kitchen wall cabinets (two tiers up to the beam bottom)
 function basinCabinets(){const K=L.get('Kitchen & storage cabinets'),S=L.get('Sanitary fixtures');if(!K||!S)return 0;
