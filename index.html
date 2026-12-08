@@ -1614,7 +1614,7 @@ function apply(){
    if(m.userData.edge){m.userData.edge.visible=m.visible&&ui.edges&&!ghost&&Ly.kind!=='pipe';}}
  }
  if(ui.mode==='architectural'){const TC=L.get('RC — Toilet ceiling slabs');if(TC){if(!window._tcGlass){window._tcGlass=new THREE.MeshStandardMaterial({color:new THREE.Color('#dcd6cc').convertSRGBToLinear(),transparent:true,opacity:.18,depthWrite:false,roughness:.9});}for(const m of TC.meshes){m.material=window._tcGlass;m.castShadow=false;m.renderOrder=2;}}}
- raiseTops();ensureEdges();const LC=L.get('Lift car (MRL)');if(LC)for(const m of LC.meshes){const e=m.userData.edge;if(e){e.position.y=m.position.y;e.updateMatrix();}}
+ raiseTops();raiseDoors();ensureEdges();const LC=L.get('Lift car (MRL)');if(LC)for(const m of LC.meshes){const e=m.userData.edge;if(e){e.position.y=m.position.y;e.updateMatrix();}}
  refreshTree();updateLabels(true);stats();
 }
 
@@ -1627,11 +1627,24 @@ function raiseTops(){const st=ui.floor;const on=ui.mode==='architectural'&&st!==
  for(const n of RAISE){const Ly=L.get(n);if(!Ly)continue;for(const m of Ly.meshes){const u=m.userData;const mine=on&&u.storey===st;if(!u.geoFull){if(!mine)continue;u.geoFull=m.geometry;}
   let want=u.geoFull;
   if(mine){if(u.tallTop!==top){m.updateMatrixWorld(true);const e=m.matrixWorld.elements,sy=e[5]||1,ty=e[13];const g=u.geoFull.clone();const p=g.attributes.position;
-    let ym=-1e9;for(let i=0;i<p.count;i++)ym=Math.max(ym,p.getY(i));const tl=(top-ty)/sy;
-    if(tl>ym&&(tl-ym)*sy*FT<16){for(let i=0;i<p.count;i++)if(p.getY(i)>ym-0.03/sy)p.setY(i,tl-0.01/sy);p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();}
+    const tl=(top-ty)/sy,lo=tl-12/FT/sy;let k=0;
+    for(let i=0;i<p.count;i++){const y=p.getY(i);if(y>lo&&y<tl){p.setY(i,tl-0.01/sy);k++;}}if(k){p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();}
     if(u.geoTall&&u.geoTall!==u.geoFull)u.geoTall.dispose();u.geoTall=g;u.tallTop=top;}
    want=u.geoTall;}
   if(m.geometry!==want){m.geometry=want;if(u.edge){scene.remove(u.edge);u.edge.geometry.dispose();u.edge=null;}}}}}
+
+function raiseDoors(){const Ly=L.get('Internal service access panels');if(!Ly)return;const st=ui.floor;
+ const on=ui.mode==='architectural'&&st!=='all'&&st!=='Foundation'&&st!=='Roof'&&!!NEXT[st]&&FFL[NEXT[st]]!==undefined&&(ui.view==='plan'||(ui.framing==='isolated'&&ui.openTop));
+ const top=on?(FFL[NEXT[st]]-2)/FT:0;let sof=-1e9;
+ if(on)for(const m of Ly.meshes){if(m.userData.storey!==st)continue;const g=m.userData.geoFull||m.geometry;if(!g.boundingBox)g.computeBoundingBox();sof=Math.max(sof,g.boundingBox.max.y);}
+ const d=top-sof;
+ for(const m of Ly.meshes){const u=m.userData;const mine=on&&u.storey===st&&d>0&&d*FT<16;if(!u.geoFull){if(!mine)continue;u.geoFull=m.geometry;}
+  let want=u.geoFull;
+  if(mine){if(u.tallTop!==top){const g=u.geoFull.clone();g.setIndex(u.geoFull.index);const p=g.attributes.position.clone();g.setAttribute('position',p);
+    for(let i=0;i<p.count;i++)if(p.getY(i)>sof-3.2/FT)p.setY(i,p.getY(i)+d-0.01/FT);p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
+    if(u.geoTall&&u.geoTall!==u.geoFull)u.geoTall.dispose();u.geoTall=g;u.tallTop=top;}
+   want=u.geoTall;}
+  if(m.geometry!==want){m.geometry=want;if(u.edge){scene.remove(u.edge);u.edge.geometry.dispose();u.edge=null;}}}}
 const STOREY_COL={Foundation:'#8f8a83',GF:'#c9b38f','1F':'#9fb7c8','2F':'#c4a1a1','3F':'#a6c3a2','4F':'#c8bd92','5F':'#a7a9cc','6F':'#c7a6c2','7F':'#9fc6c1','8F':'#c9ae96',Roof:'#b0b6bc'};
 const DISC_COL={arch:'#d8d3ca',struct:'#9aa7b2'};
 function colorFor(m){const ly=L.get(m.userData.layer);{const f=finishFor(m);if(f)return f[0];}if(ui.colorBy==='storey')return STOREY_COL[m.userData.storey]||'#ccc';if(ui.colorBy==='discipline')return ly.kind==='struct'?'#8ea2b3':m.userData.color;return m.userData.color;}
