@@ -2307,9 +2307,9 @@ function basinCabinets(){const K=L.get('Kitchen & storage cabinets'),S=L.get('Sa
  for(const st of ['1F','2F','3F','4F','5F','6F','7F','8F']){const f=FFL[st],up=st==='8F'?FFL.RF:FFL[NEXT[st]];if(f===undefined||up===undefined)continue;
   const has=S.meshes.some(m=>{if(m.userData.storey!==st)return false;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*FT,z=p.getZ(i)*FT;if(x>307&&x<327&&z>205&&z<225)return true;}return false;});
   if(!has)continue;
-  const top=up-28,mid=f+84.05,bot=f+59.8,x0=308.5,x1=327.5,zb=191,zf=203;const C=[],D=[],H=[];
-  box(C,x0,x1,bot,mid-0.05,zb,zf);box(C,x0,x1,mid+0.05,top,zb,zf);
-  for(const [a,b] of [[bot,mid-0.05],[mid+0.05,top]]){box(D,x0+0.3,x1-0.3,a+0.4,b-0.4,zf,zf+0.8);box(H,(x0+x1)/2-3.95,(x0+x1)/2+3.95,b-3.6,b-2.9,zf+0.8,zf+1.3);}
+  const top=up-28,mid=f+84.05,bot=f+59.8,xb=328,xf=316,z0=191.2,z1=237.8,zm=(z0+z1)/2;const C=[],D=[],H=[];   // on the toilet W wall, doors facing W
+  box(C,xf,xb,bot,mid-0.05,z0,z1);box(C,xf,xb,mid+0.05,top,z0,z1);
+  for(const [a,b] of [[bot,mid-0.05],[mid+0.05,top]])for(const [c,d] of [[z0+0.3,zm-0.15],[zm+0.15,z1-0.3]]){box(D,xf-0.8,xf,a+0.4,b-0.4,c,d);const zc=(c+d)/2;box(H,xf-1.3,xf-0.8,b-3.6,b-2.9,zc-3.95,zc+3.95);}
   for(const [k,B] of [['carc',C],['door',D],['hand',H]]){const r=ref[k];const m=new THREE.Mesh(geo(B),r.material);m.castShadow=r.castShadow;m.receiveShadow=true;m.matrixAutoUpdate=false;
    m.userData={layer:r.userData.layer,storey:st,mem:null,color:r.userData.color,mc:r.userData.mc};scene.add(m);K.meshes.push(m);}
   n++;}
