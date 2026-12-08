@@ -1621,7 +1621,7 @@ function apply(){
 // 9 Dec (owner): an isolated floor with its top open (or a plan) is cut at the top of the beams over it - partitions, columns, concrete
 // walls, risers and duct enclosures of that floor have their tops raised to the beam top (beams over the floor shown), so the cut reads
 // solid from above instead of stopping at the slab soffit / column top
-const RAISE=new Set(['Interior partitions','RC — Columns','Fair-faced concrete','GF — Electrical riser (E-RISER)','Internal plumbing duct enclosures','Pipe ducts']);
+const RAISE=new Set(['Interior partitions','RC — Columns','Fair-faced concrete','GF — Electrical riser (E-RISER)','Internal plumbing duct enclosures','Pipe ducts','Patio side returns and soffit']);
 function raiseTops(){const st=ui.floor;const on=ui.mode==='architectural'&&st!=='all'&&st!=='Foundation'&&st!=='Roof'&&!!NEXT[st]&&FFL[NEXT[st]]!==undefined&&(ui.view==='plan'||(ui.framing==='isolated'&&ui.openTop));
  const top=on?(FFL[NEXT[st]]-2)/FT:0;
  for(const n of RAISE){const Ly=L.get(n);if(!Ly)continue;for(const m of Ly.meshes){const u=m.userData;const mine=on&&u.storey===st;if(!u.geoFull){if(!mine)continue;u.geoFull=m.geometry;}
@@ -2277,6 +2277,44 @@ rbReady=true;syncRB();recolor();refresh();renderComments();setWall(ui.frameOnly?
 }
 }
 (()=>{const h=(location.hash||'').toLowerCase().split('-');const M={architectural:['real'],structural:['all','super','foundation'],plumbing:['all','drain','water','rain']};const m=Object.keys(M).find(k=>h.includes(k));if(m){ui.mode=m;const sb=M[m].find(x=>h.includes(x));if(sb&&sb!=='photos')ui.sub[m]=sb;if(m==='structural'&&h.includes('concrete'))ui.rb=false;}if(h.includes('frame'))ui.frameOnly=true;})();
+
+// 9 Dec (owner): false-ceiling access doors all as the brown-leaf one: leaves out of the grey access-panel meshes into brown meshes
+function accessDoorLeaves(){const Ly=L.get('Internal service access panels');if(!Ly)return 0;const br=Ly.meshes.find(m=>m.userData.color&&m.userData.color.toLowerCase()==='#826443');if(!br)return 0;let n=0;
+ for(const m of Ly.meshes.slice()){if(m.userData.color===br.userData.color)continue;const g=m.geometry,p=g.attributes.position,ix=g.index;if(!ix)continue;const I=ix.array,T=I.length/3;
+  const par=new Int32Array(p.count).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};
+  const key=new Map();const v2=new Int32Array(p.count);for(let i=0;i<p.count;i++){const k=Math.round(p.getX(i)*192)+','+Math.round(p.getY(i)*192)+','+Math.round(p.getZ(i)*192);if(!key.has(k))key.set(k,i);v2[i]=key.get(k);}
+  for(let t=0;t<T;t++){const a=f(v2[I[3*t]]),b=f(v2[I[3*t+1]]),c=f(v2[I[3*t+2]]);par[b]=a;par[f(c)]=a;}
+  const bb=new Map();for(let i=0;i<p.count;i++){const r=f(v2[i]);let b=bb.get(r);if(!b){b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];bb.set(r,b);}const x=p.getX(i),y=p.getY(i),z=p.getZ(i);b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],x);b[4]=Math.max(b[4],y);b[5]=Math.max(b[5],z);}
+  const st=m.userData.storey,ffl=st==='GF'?FFL.GF:FFL[st];
+  const leaf=new Set();for(const [r,b] of bb){const dx=(b[3]-b[0])*FT,dy=(b[4]-b[1])*FT,dz=(b[5]-b[2])*FT,th=Math.min(dx,dz),w=Math.max(dx,dz);
+   if(th>1.1&&th<1.7&&dy>20&&dy<31&&w>10&&ffl!==undefined&&b[1]*FT>ffl+70)leaf.add(r);}
+  if(!leaf.size)continue;const keep=[],out=[];for(let t=0;t<T;t++){(leaf.has(f(v2[I[3*t]]))?out:keep).push(I[3*t],I[3*t+1],I[3*t+2]);}
+  const A=I instanceof Uint32Array?Uint32Array:Uint16Array;g.setIndex(new THREE.BufferAttribute(new A(keep),1));
+  const g2=new THREE.BufferGeometry();g2.setAttribute('position',p);g2.setIndex(new THREE.BufferAttribute(new A(out),1));g2.computeBoundingBox();g2.computeBoundingSphere();
+  const q=new THREE.Mesh(g2,m.material);q.castShadow=m.castShadow;q.receiveShadow=true;q.matrixAutoUpdate=false;q.userData={layer:m.userData.layer,storey:st,mem:m.userData.mem,color:br.userData.color,mc:br.userData.mc};
+  scene.add(q);Ly.meshes.push(q);n+=leaf.size;}
+ return n;}
+window.__doorLeaves=accessDoorLeaves();
+
+// 9 Dec (owner): wall cabinet over the dining basin, as the kitchen wall cabinets (two tiers up to the beam bottom)
+function basinCabinets(){const K=L.get('Kitchen & storage cabinets'),S=L.get('Sanitary fixtures');if(!K||!S)return 0;
+ const pick=c=>K.meshes.find(m=>m.userData.color&&m.userData.color.toLowerCase()===c);const ref={carc:pick('#97704b'),door:pick('#826443'),hand:pick('#d6b270')};if(!ref.carc||!ref.door||!ref.hand)return 0;
+ const box=(B,x0,x1,y0,y1,z0,z1)=>{B.push([x0,x1,y0,y1,z0,z1]);};
+ const geo=B=>{const pos=[],idx=[];for(const [x0,x1,y0,y1,z0,z1] of B){const g=new THREE.BoxGeometry((x1-x0)/FT,(y1-y0)/FT,(z1-z0)/FT);g.translate((x0+x1)/2/FT,(y0+y1)/2/FT,(z0+z1)/2/FT);
+  const o=pos.length/3,p=g.attributes.position.array;for(let i=0;i<p.length;i++)pos.push(p[i]);for(const i of g.index.array)idx.push(i+o);g.dispose();}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));G.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));G.computeBoundingBox();G.computeBoundingSphere();return G;};
+ let n=0;
+ for(const st of ['1F','2F','3F','4F','5F','6F','7F','8F']){const f=FFL[st],up=st==='8F'?FFL.RF:FFL[NEXT[st]];if(f===undefined||up===undefined)continue;
+  const has=S.meshes.some(m=>{if(m.userData.storey!==st)return false;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*FT,z=p.getZ(i)*FT;if(x>307&&x<327&&z>205&&z<225)return true;}return false;});
+  if(!has)continue;
+  const top=up-28,mid=f+84.05,bot=f+59.8,x0=308.5,x1=327.5,zb=191,zf=203;const C=[],D=[],H=[];
+  box(C,x0,x1,bot,mid-0.05,zb,zf);box(C,x0,x1,mid+0.05,top,zb,zf);
+  for(const [a,b] of [[bot,mid-0.05],[mid+0.05,top]]){box(D,x0+0.3,x1-0.3,a+0.4,b-0.4,zf,zf+0.8);box(H,(x0+x1)/2-3.95,(x0+x1)/2+3.95,b-3.6,b-2.9,zf+0.8,zf+1.3);}
+  for(const [k,B] of [['carc',C],['door',D],['hand',H]]){const r=ref[k];const m=new THREE.Mesh(geo(B),r.material);m.castShadow=r.castShadow;m.receiveShadow=true;m.matrixAutoUpdate=false;
+   m.userData={layer:r.userData.layer,storey:st,mem:null,color:r.userData.color,mc:r.userData.mc};scene.add(m);K.meshes.push(m);}
+  n++;}
+ return n;}
+window.__basinCab=basinCabinets();
 buildTree();syncUI();applyLook();setView(true);$('loading').remove();requestAnimationFrame(loop);if(ui.mode==='architectural'&&ui.sub.architectural==='pano')showPano();
 window.nm={ui,L,META,setView,apply,setMode,scene,R,V3,ctl,get cam(){return cam;},pick};
 })().catch(e=>{const l=document.getElementById('loading');if(l)l.textContent='The model could not open: '+e.message;console.error(e);});
