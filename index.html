@@ -2405,6 +2405,14 @@ function wardrobes(){const K=L.get('Kitchen & storage cabinets');if(!K)return 0;
   if(frame.length){addMesh(frame,carc,st,'#9aa1a7',3);addMesh(mirror,carc,st,'#d3dee3',10);addMesh(track,carc,st,'#9aa1a7',3);}}
  return n;}
 window.__wardrobes=wardrobes();
+
+// 9 Dec (owner): no false ceiling over the S-W corner veranda (developer floors) - soffit plate trimmed to the 10 in return
+function swVerandaSoffit(){const K=L.get('E/W recess soffit returns');if(!K)return 0;let n=0;
+ for(const m of K.meshes){const p=m.geometry.attributes.position;let ch=0;
+  for(let i=0;i<p.count;i++){const x=p.getX(i)*FT,z=p.getZ(i)*FT;if(z>600&&z<662&&x>20.5&&x<48.5){p.setX(i,20/FT);ch++;}}
+  if(ch){p.needsUpdate=true;m.geometry.computeBoundingBox();m.geometry.computeBoundingSphere();n++;}}
+ return n;}
+window.__swSoffit=swVerandaSoffit();
 buildTree();syncUI();applyLook();setView(true);$('loading').remove();requestAnimationFrame(loop);if(ui.mode==='architectural'&&ui.sub.architectural==='pano')showPano();
 window.nm={ui,L,META,setView,apply,setMode,scene,R,V3,ctl,get cam(){return cam;},pick};
 })().catch(e=>{const l=document.getElementById('loading');if(l)l.textContent='The model could not open: '+e.message;console.error(e);});
