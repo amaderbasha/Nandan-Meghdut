@@ -2313,6 +2313,20 @@ function accessDoorLeaves(){const Ly=L.get('Internal service access panels');if(
  return n;}
 window.__doorLeaves=accessDoorLeaves();
 
+// 9 Dec (owner): the missing turn step at each floor landing of the stair
+function stairTurnSteps(){const Ly=L.get('RC — Stairs & landings');if(!Ly)return 0;let n=0;
+ for(const m of Ly.meshes.slice()){const p=m.geometry.attributes.position;let T=-1e9,F=-1e9,G=-1e9;
+  const st=m.userData.storey,up=st==='8F'?FFL.RF:FFL[NEXT[st]];if(up===undefined)continue;F=up-2;
+  for(let i=0;i<p.count;i++){const x=p.getX(i)*FT,y=p.getY(i)*FT,z=p.getZ(i)*FT;if(x<313.5||x>362.5)continue;
+   if(z>607&&z<667)T=Math.max(T,y);else if(z>598.5&&z<607.5)G=Math.max(G,y);}
+  if(T<-1e8||G>T+1)continue;const d=F-T;if(d<10||d>17)continue;
+  const top=T+d/2,g=new THREE.BoxGeometry(48/FT,(top-(T-8))/FT,10/FT);g.translate(338/FT,(top+T-8)/2/FT,603/FT);
+  const G2=new THREE.BufferGeometry();G2.setAttribute('position',new THREE.BufferAttribute(new Float32Array(g.attributes.position.array),3));G2.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array),1));G2.computeBoundingBox();G2.computeBoundingSphere();g.dispose();
+  const q=new THREE.Mesh(G2,m.material);q.castShadow=m.castShadow;q.receiveShadow=true;q.matrixAutoUpdate=false;q.userData={layer:m.userData.layer,storey:m.userData.storey,mem:null,color:m.userData.color,mc:m.userData.mc};
+  scene.add(q);Ly.meshes.push(q);n++;}
+ return n;}
+window.__stairSteps=stairTurnSteps();
+
 // 9 Dec (owner): Brick option - north planter walls under the windows and the terrace are brick (external-wall layer)
 function northPlinthBrick(){if(NM_VAR.opt!=='B')return 0;const W=L.get('S-15 — RC façade infill panels');if(!W)return 0;let n=0;
  const R=L.get('North planter rims — 18 in, flush with C1/C2/C3');if(R){for(const m of R.meshes){m.userData.layer=W.meshes[0]?W.meshes[0].userData.layer:'S-15 — RC façade infill panels';W.meshes.push(m);n++;}R.meshes.length=0;R.count=0;}
