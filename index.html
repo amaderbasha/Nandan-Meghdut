@@ -287,6 +287,18 @@ main.rb{grid-template-columns:280px minmax(0,1fr) 326px}
 #walkBar .wk{color:#5f7282}
 #walkBar button{font:600 11.5px Arial,sans-serif;padding:5px 10px;border:1px solid #cdd7df;border-radius:5px;background:#fff;color:#183b55;cursor:pointer}
 #walkBar button.pri{background:#183b55;border-color:#183b55;color:#fff}
+#walkBar button.turn{font-size:15px;line-height:1;padding:3px 9px;touch-action:none;user-select:none;-webkit-user-select:none}
+#walkBar button.on{background:#e6edf3}
+#walkBar .lift{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;padding-top:2px}
+#walkBar .lift button{min-width:40px;padding:5px 6px}
+#walkBar .lift button.dev{background:#edf3f9}
+#walkBar .lift button.lo{background:#f8f2e8}
+#walkBar .lift button.here{background:#183b55;border-color:#183b55;color:#fff;opacity:1;cursor:default}
+#walkBar .lift .key{font-size:10.5px;color:#5f7282;flex-basis:100%;text-align:center}
+#walkBar .acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+#walkBar .lift .lt{color:#5f7282}
+@media (max-width:640px){#walkBar .lift button{min-width:34px;padding:4px 5px}#walkBar .acts{order:2}}
+#walkFade{position:absolute;inset:0;background:#0d1620;opacity:0;pointer-events:none;transition:opacity .28s;z-index:5}
 #walkPad{position:absolute;left:16px;bottom:16px;width:116px;height:116px;border-radius:50%;z-index:6;background:rgba(255,255,255,.55);border:1px solid rgba(24,59,85,.35);touch-action:none}
 #walkPad div{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(24,59,85,.72);pointer-events:none}
 #stage.walking canvas#c{cursor:grab;touch-action:none}
@@ -340,7 +352,7 @@ main.rb{grid-template-columns:280px minmax(0,1fr) 326px}
 <p class="hint55">Bars are drawn from the member schedules and bar bending schedule with the drawing rules on the sheets; the drawings and the bar bending schedule govern. Click a bar to inspect it.</p>
 </div></aside>
 <section class="panel"><div class="paneLabel"><span id="modelLabel"></span><span class="sub" id="stats"></span></div>
-<div id="stage"><canvas id="c" aria-label="Interactive 3D coordination model"></canvas><div id="labels"></div><div id="hint" hidden></div><div id="orientT">ORIENTATION</div><canvas id="orient" width="260" height="260" aria-hidden="true"></canvas><div id="card" hidden></div><div id="walkBar" hidden></div><div id="walkPad" hidden><div></div></div>
+<div id="stage"><canvas id="c" aria-label="Interactive 3D coordination model"></canvas><div id="labels"></div><div id="hint" hidden></div><div id="orientT">ORIENTATION</div><canvas id="orient" width="260" height="260" aria-hidden="true"></canvas><div id="card" hidden></div><div id="walkFade"></div><div id="walkBar" hidden></div><div id="walkPad" hidden><div></div></div>
 <div id="panoPane"><canvas id="panoC" aria-label="360-degree view; drag to look around"></canvas><div id="panoHint">Drag to look around · pinch to zoom</div><div id="panoNote"></div><div id="panoLoad" hidden>Loading the 360° view…</div></div><div id="photoPane"><img id="photoImg" alt="Supplied reference image"><div id="photoNote"></div></div>
 <div id="drawingPane"><div class="drawTools"><button id="dMinus" aria-label="Zoom out">−</button><button id="dFit">Fit</button><button id="dPlus" aria-label="Zoom in">+</button><span id="dZoom"></span><span id="dLabel" style="margin-left:8px;font-weight:600"></span></div><div id="drawingScroll"><img id="drawImg" alt="Issued drawing" draggable="false"></div></div>
 <div id="loading">Opening the coordinated model…</div></div></section>
@@ -1979,8 +1991,11 @@ function size(){const w=stage.clientWidth,h=stage.clientHeight;if(canvas.width!=
 var WALK=(()=>{
  const W={on:false,pending:false,keep:false,dirty:false};
  const EYE=5.25,RAD=.85,STEP=1.15,SPEED=4.6,FAST=10,GRAV=32,CELL=2;   // feet, feet per second
- const NOCOL=new Set(['Interior doors & jambs','Internal sliding door frames','Internal sliding door glazing','Patio sliding-door glazing','Patio door and balustrade frames','GF — Entrance sliding & pedestrian gate','Roof access door (west — north of ladder)','North planter greenery','Patio planting 1','Patio planting 2','Patio planting 3','Patio ceiling light','Elevation levels']);
- const bar=$('walkBar'),pad=$('walkPad'),knob=pad.firstElementChild;
+ const NOCOL=new Set(['Interior doors & jambs','Internal sliding door frames','Internal sliding door glazing','Patio sliding-door glazing','Patio door and balustrade frames','GF — Entrance sliding & pedestrian gate','Roof access door (west — north of ladder)','North planter greenery','Patio planting 1','Patio planting 2','Patio planting 3','Patio ceiling light','Elevation levels','Lift car (MRL)']);
+ const bar=$('walkBar'),pad=$('walkPad'),knob=pad.firstElementChild,fade=$('walkFade');let liftOpen=false;
+ const LIFT=['GF','1F','2F','3F','4F','5F','6F','7F','8F','Roof'],DEV=new Set(['1F','3F','4F','5F']),LO=new Set(['2F','6F','7F','8F']);
+ const fname=f=>f==='GF'?'Ground floor':f==='Roof'?'Rooftop':DEV.has(f)?'Developer floor '+f:LO.has(f)?'Land owner floor '+f:f;
+ const lab=st=>st==='Roof'?'Roof':st==='Foundation'?'Below ground':st||'';
  const coarse=matchMedia('(pointer: coarse)').matches;
  let T=null,G=null,stamp=null,qn=0,STR=null,lastStair=false;const SKIP={stair:false};const STAIR=new Set(['RC — Stairs & landings','RC — Floor slabs','RC — GF slab','Floor / roof finish — 2 in above structural slab','GF — Reception and lobby floor finish','GF — Prayer and ablution floor finish','GF — Guard room floor slab','GF — West parking apron','Patio floor finish','Site — north and side paving','Site — north and west footpaths and corner splay','Site — 14 ft entrance ramp (+2 ft rise)']);/* floors, landings and treads: climbable up to STEP_ST */const STEP_ST=1.7;   // triangles (9 floats each), cell -> triangle ids
  const P={x:0,y:0,z:0},S={yaw:0,pitch:0,vy:0,last:0,st:''};
@@ -2020,8 +2035,10 @@ var WALK=(()=>{
  function btn(t,fn,pri){const b=el('button',pri?'pri':null,t);b.type='button';b.onclick=fn;return b;}
  function showBar(){bar.textContent='';
   if(W.pending){bar.append(el('b',null,'Walk'),el('span','wk','Click on the plan where you want to stand. Use the Floor menu for another floor.'),btn('Cancel',()=>{W.cancel();ui.view='perspective';syncUI();setView();}));}
-  else if(W.on){const s=el('b',null,'');s.id='walkSt';bar.append(s,el('span','wk',coarse?'Pad to walk · drag to look':'W A S D or ↑ ↓ to walk · ← → or drag to turn · Shift to go faster · Esc to leave'),btn('New spot',()=>W.choose()),btn('Leave walk',()=>{W.cancel();ui.view='perspective';syncUI();setView();},true));}
+  else if(W.on){const s=el('b',null,'Walking · '+lab(S.st));s.id='walkSt';const lb=btn('Lift',()=>{liftOpen=!liftOpen;showBar();});lb.setAttribute('aria-expanded',String(liftOpen));if(liftOpen)lb.classList.add('on');const acts=el('div','acts');acts.append(holdBtn('↺','Turn left (tap: 45°, hold: keep turning)',1),holdBtn('↻','Turn right (tap: 45°, hold: keep turning)',-1),lb,btn('New spot',()=>W.choose()),btn('Leave walk',()=>{W.cancel();ui.view='perspective';syncUI();setView();},true));bar.append(s);if(!(coarse&&liftOpen))bar.append(el('span','wk',coarse?'Pad to walk · drag or ↺ ↻ to turn':'W A S D or ↑ ↓ to walk · ← → , drag or ↺ ↻ to turn · Shift to go faster · Esc to leave'));bar.append(acts);if(liftOpen){const row=el('div','lift');row.append(el('span','lt','Lift to'));for(const f of LIFT){const b=btn(f,()=>W.ride(f));b.title=fname(f);b.setAttribute('aria-label','Lift to '+fname(f));if(DEV.has(f))b.classList.add('dev');if(LO.has(f))b.classList.add('lo');if(f===S.st){b.classList.add('here');b.disabled=true;b.setAttribute('aria-current','true');}row.append(b);}row.append(el('span','key',coarse?'Blue: developer · sand: land owner':'Blue: developer floors 1F 3F 4F 5F · sand: land owner floors 2F 6F 7F 8F'));bar.append(row);}}
   bar.hidden=!(W.pending||W.on);pad.hidden=!(W.on&&coarse);stage.classList.toggle('walking',W.on);}
+ function holdBtn(txt,title,dir){const b=el('button','turn',txt);b.type='button';b.title=title;b.setAttribute('aria-label',title);let t0=0;b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId);}catch(_){}t0=performance.now();S.tb=dir;e.preventDefault();});const up=()=>{if(!t0)return;if(performance.now()-t0<260)S.yaw+=dir*Math.PI/4;S.tb=0;t0=0;};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){S.yaw+=dir*Math.PI/4;e.preventDefault();}});return b;}
+ function openYaw(x,y,z){let best=0,bd=-1;for(let k=0;k<16;k++){const a=k*Math.PI/8,d=Math.min(cast(x,y+4.5,z,-Math.sin(a),0,-Math.cos(a),60),60);if(d>bd+.5){bd=d;best=a;}}return best;}
  function msg(t){showBar();const s=el('b',null,t);s.style.color='#a3461b';bar.prepend(s);}
  // ---------------------------------------------------------------- states
  W.choose=()=>{const wasOn=W.on;W.cancel();W.pending=true;ui.view='plan';ui.planAngle='top';ui.planDisplay='model';
@@ -2037,7 +2054,7 @@ var WALK=(()=>{
   for(let r=0;r<=5&&!spot;r+=.5){const n=r?Math.max(8,Math.round(r*10)):1;for(let a=0;a<n&&!spot;a++){const cx=x+r*Math.cos(a/n*2*Math.PI),cz=z+r*Math.sin(a/n*2*Math.PI);
     const g=ground(cx,f0+4,cz,9);if(g!==null&&g<f0+STEP&&g>f0-3&&free(cx,g,cz))spot=[cx,g,cz];}}
   if(!spot){W.keep=true;ui.floor=fl;ui.view='plan';syncUI();setView(true);W.keep=false;msg('No room to stand there - click on an open part of the floor.');return true;}
-  W.pending=false;W.on=true;S.st='';P.x=spot[0];P.y=spot[1];P.z=spot[2];S.yaw=0;S.pitch=-.05;S.vy=0;S.last=0;
+  W.pending=false;W.on=true;S.st='';P.x=spot[0];P.y=spot[1];P.z=spot[2];S.yaw=openYaw(P.x,P.y,P.z);S.pitch=-.05;liftOpen=false;S.vy=0;S.last=0;
   anim=null;useCam(false);ctl.enabled=false;persp.fov=68;persp.near=.25;persp.updateProjectionMatrix();card.hidden=true;showBar();place();return true;};
  function place(){persp.position.set(P.x,P.y+EYE,P.z);persp.rotation.order='YXZ';persp.rotation.set(S.pitch,S.yaw,0);persp.up.set(0,1,0);
   const st=storeyAt(P.y*FT+1);if(st!==S.st){S.st=st;const lab=st==='Roof'?'Roof':st==='Foundation'?'Below ground':st;const s=$('walkSt');if(s)s.textContent='Walking · '+lab;const ml=$('modelLabel');if(ml)ml.textContent=ml.textContent.split(' · ')[0]+' · Walk-through · '+lab;}}
@@ -2064,7 +2081,7 @@ var WALK=(()=>{
  W.step=now=>{const dt=S.last?Math.min((now-S.last)/1000,.05):0;S.last=now;if(!(dt>0)){place();return;}if(W.dirty)build();
   let f=0,r=0,turn=0;if(keys.has('w')||keys.has('ArrowUp'))f+=1;if(keys.has('s')||keys.has('ArrowDown'))f-=1;if(keys.has('d'))r+=1;if(keys.has('a'))r-=1;
   if(keys.has('ArrowRight'))turn-=1;if(keys.has('ArrowLeft'))turn+=1;if(J.id!==null){f-=J.y;r+=J.x;}
-  S.yaw+=turn*1.9*dt;
+  S.yaw+=(turn+(S.tb||0))*1.9*dt;
   const sp=(keys.has('Shift')?FAST:SPEED)*dt,fx=-Math.sin(S.yaw),fz=-Math.cos(S.yaw),rx=Math.cos(S.yaw),rz=-Math.sin(S.yaw);
   let mx=(fx*f+rx*r),mz=(fz*f+rz*r);const ml=Math.hypot(mx,mz);
   if(ml>1e-3){if(ml>1){mx/=ml;mz/=ml;}mx*=sp;mz*=sp;
@@ -2078,6 +2095,13 @@ var WALK=(()=>{
  W.box=(n,st)=>{const B=new THREE.Box3();const Ly=L.get(n);if(Ly)for(const m of Ly.meshes)if(!st||m.userData.storey===st){m.updateMatrixWorld(true);B.union(new THREE.Box3().setFromObject(m));}return B.isEmpty()?null:[B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z].map(v=>+v.toFixed(2));};
  W.probe=(x,z,y,d)=>{if(!G||W.dirty)build();return ground(x,y,z,d||40);};
  W.teleport=(x,y,z,yaw)=>{P.x=x;P.y=y;P.z=z;if(yaw!==undefined)S.yaw=yaw;S.vy=0;place();};
+ W.ride=f=>{if(!W.on||f===S.st||W.riding)return;W.riding=true;liftOpen=false;keys.clear();resetPad();fade.style.opacity='1';
+  setTimeout(()=>{const lv=f==='Roof'?FFL.RF:FFL[f],z0=lv/FT,tx=29.25,tz=41.75;let spot=null;
+   for(let r=0;r<=5&&!spot;r+=.5){const n=r?Math.max(8,Math.round(r*10)):1;for(let a=0;a<n&&!spot;a++){const cx=tx+r*Math.cos(a/n*2*Math.PI),cz=tz+r*Math.sin(a/n*2*Math.PI);
+     const g=ground(cx,z0+4,cz,9);if(g!==null&&g<z0+STEP&&g>z0-3&&free(cx,g,cz))spot=[cx,g,cz];}}
+   if(spot){P.x=spot[0];P.y=spot[1];P.z=spot[2];S.vy=0;S.yaw=openYaw(P.x,P.y,P.z);S.pitch=-.05;}
+   const LC=L.get('Lift car (MRL)');if(LC)for(const m of LC.meshes){m.position.y=(lv-FFL.GF)/FT;m.updateMatrix();m.updateMatrixWorld(true);const e=m.userData.edge;if(e){e.position.y=m.position.y;e.updateMatrix();}}
+   S.last=0;place();showBar();setTimeout(()=>{fade.style.opacity='0';W.riding=false;},150);},330);};
  W.state=()=>({on:W.on,pending:W.pending,x:P.x,y:P.y,z:P.z,yaw:S.yaw,storey:S.st,tris:T?T.length/9:0,cells:G?G.size:0});
  W.keysDown=k=>{keys.clear();(k||[]).forEach(x=>keys.add(x));};W.sim=(sec,k,yaw)=>{if(yaw!==undefined)S.yaw=yaw;W.keysDown(k);const out=[];let t=S.last||1;for(let i=0;i<sec*60;i++){t+=1000/60;W.step(t);if(i%30===29)out.push([+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)]);}W.keysDown([]);S.last=0;return out;};
  window.nmWalk=W;return W;})();
