@@ -1472,6 +1472,7 @@ float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 const EXT_WALL=new Set(['S-15 — RC façade infill panels','S-15 — 3 in panel kickers','Fair-faced concrete','Roof & parapet','AC recess back wall','E/W recess soffit returns','Patio side returns and soffit','Local recess sills and AC ledges','North planter rims — 18 in, flush with C1/C2/C3','Roof electrical riser head','Ground floor / gate','Guard room','GF guard-room wall infill','Guard room roof slab',
  'RC — Columns','RC — Primary beams','RC — Secondary beams','RC — Roof frame','RC — Sunshades & ledges','RC — Roof tank & shaft','RC — Floor slabs','RC — Lift lintels','RC — RC posts, sill bands & coping (external walls)','RC — Brick external walls, plastered (non-structural)']);
 const EXT_JOINT='S-15 — recessed joint finish (2 in side / 1 in head)';
+const FRAME_ARCH=new Set(['RC — Columns','RC — Primary beams','RC — Secondary beams','RC — Lift lintels','RC — Roof frame','RC — Floor slabs','RC — GF slab']);   // 9 Dec 12:32 (owner): Architectural 'Frame only' = columns, beams and slabs
 const FRAME_HIDE=new Set(['S-15 — RC façade infill panels','S-15 — 3 in panel kickers',EXT_JOINT,'RC — Brick external walls, plastered (non-structural)','RC — RC posts, sill bands & coping (external walls)','RC — RCC façade panels (structural)']);   // 9 Dec: 'Frame only'
 // 8 Dec 17:48 (owner): option B - frame fair-faced, only the brick / block walls plastered and painted
 const WALL_B=new Set(['S-15 — RC façade infill panels','S-15 — 3 in panel kickers','AC recess back wall','Patio side returns and soffit','Ground floor / gate','Guard room','GF guard-room wall infill','RC — Brick external walls, plastered (non-structural)']);
@@ -1603,7 +1604,7 @@ function apply(){
  const fndOn=ui.mode!=='architectural'||allLeaves(foundation).some(l=>gates[l.name]);   // below-ground parts only with the foundations
  // architectural plan of a floor: the beams over it (carried by the floor above) shown translucent, as the dashed beams of the plans
  const pb=ui.mode==='architectural'&&ui.floor!=='all'&&ui.floor!=='Foundation'&&ui.planBeams&&(ui.view==='plan'||(ui.framing==='isolated'&&ui.floor!=='Roof')),pbS=pb?NEXT[ui.floor]:null;
- for(const [n,Ly] of L){let on=!!gates[n]&&plumbScope(n);if(rbOn&&Ly.kind==='struct')on=false;if(ui.frameOnly&&FRAME_HIDE.has(n))on=false;
+ for(const [n,Ly] of L){let on=!!gates[n]&&plumbScope(n);if(rbOn&&Ly.kind==='struct')on=false;if(ui.frameOnly){if(ui.mode==='architectural')on=FRAME_ARCH.has(n);else if(FRAME_HIDE.has(n))on=false;}
   if(pb&&PLAN_BEAMS.has(n)){for(const m of Ly.meshes){if(m.userData.zmin===undefined)m.userData.zmin=new THREE.Box3().setFromObject(m).min.y*FT;m.visible=ui.view==='plan'?m.userData.storey===pbS:on&&(m.userData.storey===pbS&&m.userData.zmin<(pbS==='Roof'?FFL.RF:FFL[pbS])-0.5||storeyShown(m.userData.storey,n));m.material=mat(colorFor(m),mcFor(m),false);m.castShadow=true;if(m.userData.edge)m.userData.edge.visible=m.visible&&ui.edges;}continue;}if(ui.mode==='architectural'&&ui.stage!=='finished'&&STAGE_OFF[ui.stage](n))on=false;
   const ghost=ghostOn&&isCtx(n);
   for(const m of Ly.meshes){m.visible=on&&storeyShown(m.userData.storey,n);
@@ -1757,7 +1758,7 @@ const subSegs={architectural:seg([['real','Realistic 3D',()=>setSub('real')]]),
  structural:seg([['all','Complete',()=>setSub('all')],['super','Superstructure',()=>setSub('super')],['foundation','Foundation',()=>setSub('foundation')]]),
  plumbing:seg([['all','All systems',()=>setSub('all')],['drain','Drainage',()=>setSub('drain')],['water','Water',()=>setSub('water')],['rain','Rain & gas',()=>setSub('rain')]])};
 for(const k in subSegs)host.append(subSegs[k]);
-const wallRow=el('div','rev55');wallRow.append(el('div','fgrp55','External walls'));const wallSeg=seg([['N','Frame only',()=>setFrameOnly(true)],['B','Brick',()=>wallOpt('B')],['F','Fair-faced RC',()=>wallOpt('F')]]);function wallOpt(v){if(v===NM_VAR.opt)setFrameOnly(false);else{ui.frameOnly=false;NM_GO({opt:v});}}function setFrameOnly(on){ui.frameOnly=on;syncWall();apply();HOOK.setWall&&HOOK.setWall(on?'N':NM_VAR.opt);}function syncWall(){setActive(wallSeg,ui.frameOnly?'N':NM_VAR.opt);}syncWall();wallRow.append(wallSeg);wallRow.append(el('p','hint55','Option F: 10″ fair-faced RC panels between the frame. Option B: 10″ plastered brick between RC posts, sill bands and coping. The frame, plumbing and services are the same in both.'));host.append(wallRow);
+const wallRow=el('div','rev55');wallRow.append(el('div','fgrp55','External walls'));const wallSeg=seg([['N','Frame only',()=>setFrameOnly(true)],['B','Brick',()=>wallOpt('B')],['F','Fair-faced RC',()=>wallOpt('F')]]);function wallOpt(v){if(v===NM_VAR.opt)setFrameOnly(false);else{ui.frameOnly=false;NM_GO({opt:v});}}function setFrameOnly(on){ui.frameOnly=on;syncWall();apply();HOOK.setWall&&HOOK.setWall(on?'N':NM_VAR.opt);}function syncWall(){setActive(wallSeg,ui.frameOnly?'N':NM_VAR.opt);}syncWall();wallRow.append(wallSeg);wallRow.append(el('p','hint55','Frame only: the RC columns, beams and slabs alone. Option F: 10″ fair-faced RC panels between the frame. Option B: 10″ plastered brick between RC posts, sill bands and coping. The frame, plumbing and services are the same in both.'));host.append(wallRow);
 const revRow=el('div','rev55');revRow.append(el('div','fgrp55','Structural revision'));const revSeg=seg([['2.0','Rev 2.0',()=>NM_GO({rev:'2.0'})],['2.1','Rev 2.1',()=>NM_GO({rev:'2.1'})]]);setActive(revSeg,NM_VAR.rev);revRow.append(revSeg);revRow.append(el('p','hint55','Rev 2.0 and Rev 2.1 differ in the foundation only: pile cap F1 with its 4 piles and grade beams GB C1-C2, C2-C3 and C1-C4 (concrete and bars), and the bars of GB C4-C7. The superstructure, architecture, plumbing, electrical and lift are the same in both.'));host.append(revRow);
 const caption=el('p','modeCaption55');host.append(caption);
 // --- 3D controls block
@@ -2413,6 +2414,23 @@ function swVerandaSoffit(){const K=L.get('E/W recess soffit returns');if(!K)retu
   if(ch){p.needsUpdate=true;m.geometry.computeBoundingBox();m.geometry.computeBoundingSphere();n++;}}
  return n;}
 window.__swSoffit=swVerandaSoffit();
+
+// 9 Dec 12:32 (owner): split AC indoor units on the beam face, centred between the room walls (1F-8F)
+function splitAC(){const K=L.get('AC equipment');if(!K)return 0;const W=36,H=12,D=9;let n=0;
+ const boxes=B=>{const pos=[],idx=[];for(const [x0,x1,y0,y1,z0,z1] of B){const g=new THREE.BoxGeometry((x1-x0)/FT,(y1-y0)/FT,(z1-z0)/FT);g.translate((x0+x1)/2/FT,(y0+y1)/2/FT,(z0+z1)/2/FT);const o=pos.length/3;for(const v of g.attributes.position.array)pos.push(v);for(const i of g.index.array)idx.push(i+o);g.dispose();}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));G.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));G.computeBoundingBox();G.computeBoundingSphere();return G;};
+ const add=(B,st,color,mc)=>{const m=new THREE.Mesh(boxes(B),mat(color,mc,false));m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData={layer:'AC equipment',storey:st,mem:null,color,mc};scene.add(m);K.meshes.push(m);};
+ // [axis of the wall normal, beam face, normal sign (into the room), centre along the wall]
+ const U=[['x',20,1,(10.4+173.4)/2],['x',20,1,(243.4+387.4)/2],['x',20,1,(457.4+601.4)/2],['x',466,-1,(9.9+185.9)/2],['z',656,-1,(158.9+308.9)/2]];
+ for(const st of ['1F','2F','3F','4F','5F','6F','7F','8F']){const f=FFL[st];if(f===undefined)continue;const y0=f+109.5,y1=y0+H;const body=[],lv=[],dsp=[];
+  for(const [ax,w,s,c] of U){const P=(n0,n1,a0,a1,yy0,yy1)=>{const nl=Math.min(w+s*n0,w+s*n1),nh=Math.max(w+s*n0,w+s*n1);return ax==='x'?[nl,nh,yy0,yy1,a0,a1]:[a0,a1,yy0,yy1,nl,nh];};
+   body.push(P(0,D,c-W/2,c+W/2,y0,y1));
+   lv.push(P(D,D+0.4,c-W/2+2,c+W/2-2,y0+1,y0+2.4));                       // air outlet louver along the front bottom
+   const r=s*(ax==='x'?1:-1)>0?1:-1;                                      // display at the viewer's right on the front face
+   dsp.push(P(D,D+0.15,c+r*(W/2-6)-1.6,c+r*(W/2-6)+1.6,y1-3.2,y1-2.2));n++;}
+  add(body,st,'#f3f3ef',10);add(lv,st,'#5d6368',3);add(dsp,st,'#2c3134',10);}
+ return n;}
+window.__splitAC=splitAC();
 buildTree();syncUI();applyLook();setView(true);$('loading').remove();requestAnimationFrame(loop);if(ui.mode==='architectural'&&ui.sub.architectural==='pano')showPano();
 window.nm={ui,L,META,setView,apply,setMode,scene,R,V3,ctl,get cam(){return cam;},pick};
 })().catch(e=>{const l=document.getElementById('loading');if(l)l.textContent='The model could not open: '+e.message;console.error(e);});
