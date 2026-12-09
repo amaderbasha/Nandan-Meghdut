@@ -1552,7 +1552,7 @@ const leaf=(name,label=name,extra={})=>({name,label,...extra}), group=(id,label,
 const rc=(cat,label=cat,extra)=>leaf('RC — '+cat,label,extra);
 const P=(lab,extra)=>leaf('PL — '+lab,lab,extra);
 const NEW={isNew:true};
-const walls=group('walls',NM_VAR.opt==='B'?'External walls — brick (option B)':'Fair-faced concrete walls',[...(NM_VAR.opt==='B'?[leaf('S-15 — RC façade infill panels','Brick external walls — plastered and painted, 10″'),leaf('S-15 — recessed joint finish (2 in side / 1 in head)','Sealant joints — 2″ at the columns / 1″ under the beams')]:[leaf('S-15 — RC façade infill panels','RCC façade panels'),leaf('S-15 — 3 in panel kickers','Panel kickers — 3″'),leaf('S-15 — recessed joint finish (2 in side / 1 in head)','Recessed joint finishes — 2″ sides / 1″ head')]),
+const walls=group('walls',NM_VAR.opt==='B'?'External walls — brick':'Fair-faced concrete walls',[...(NM_VAR.opt==='B'?[leaf('S-15 — RC façade infill panels','Brick external walls — plastered and painted, 10″'),leaf('S-15 — recessed joint finish (2 in side / 1 in head)','Sealant joints — 2″ at the columns / 1″ under the beams')]:[leaf('S-15 — RC façade infill panels','RCC façade panels'),leaf('S-15 — 3 in panel kickers','Panel kickers — 3″'),leaf('S-15 — recessed joint finish (2 in side / 1 in head)','Recessed joint finishes — 2″ sides / 1″ head')]),
  group('otherWalls','Other concrete walls',[leaf('Fair-faced concrete','Other architectural concrete walls'),leaf('AC recess back wall','AC recess back walls'),leaf('Patio side returns and soffit','Terrace side returns & soffits'),leaf('E/W recess soffit returns','East/west recess soffit returns'),leaf('Local recess sills and AC ledges','Local recess sills & AC ledges')]),
  group('gfWalls','Ground-floor walls',[leaf('Ground floor / gate','Ground-floor enclosure walls'),leaf('Guard room','Guard room walls'),leaf('GF guard-room wall infill','Guard room upper wall — to the beam'),leaf('Guard room roof slab','Guard room roof slab — 5″'),leaf('GF — EME room and reception partitions','EME / reception partitions'),leaf('GF — Lift shaft (8 ft × 6 ft 6 in clear)','Ground-floor lift enclosure')]),
  group('roofWalls','Roof walls',[leaf('Roof & parapet','Architectural roof walls & parapet'),leaf('Roof electrical riser head','Roof service riser enclosure')])]);
@@ -1586,6 +1586,8 @@ const ui={mode:'architectural',sub:{architectural:'real',structural:'all',plumbi
  gates:{architectural:defaultGates('architectural'),structural:defaultGates('structural'),plumbing:defaultGates('plumbing')},ghost:{architectural:false,structural:false,plumbing:true},
  stage:'finished',tex:true,form:true,formK:'clear',shadows:true,edges:true,levels:false,axes:true,grid:false,ids:false,rooms:false,colorBy:'component',photoSet:'full',photoDir:'NW',tone:'original',box:null,finding:null,measure:false,planBeams:true};
 window.nmState=ui;
+// 10 Dec (owner): the linked view from the start (no default view first on refresh)
+(()=>{const h=(location.hash||'').toLowerCase().split('-');const M={architectural:['real'],structural:['all','super','foundation'],plumbing:['all','drain','water','rain']};const m=Object.keys(M).find(k=>h.includes(k));if(m){ui.mode=m;const sb=M[m].find(x=>h.includes(x));if(sb&&sb!=='photos')ui.sub[m]=sb;if(m==='structural'&&h.includes('concrete'))ui.rb=false;}if(h.includes('frame'))ui.frameOnly=true;})();
 // ------------------------------------------------------------------ visibility
 const isCtx=n=>{if(ui.mode==='plumbing')return !n.startsWith('PL — ');if(ui.mode==='structural')return !n.startsWith('RC — ');return false;};
 const STAGE_OFF={frame:n=>!(n.startsWith('RC — ')||n==='S-15 — 3 in panel kickers'||n.startsWith('Site')||n.startsWith('Raised')),panels:n=>!(n.startsWith('RC — ')||n.startsWith('S-15')||n==='Fair-faced concrete'||n.startsWith('Site')||n.startsWith('Raised')||n==='Roof & parapet')};
@@ -1912,10 +1914,10 @@ function setMode(m,keep){ui.mode=m;if(m!=='architectural'&&ui.sub.architectural=
 function setSub(s){ui.sub[ui.mode]=s;if(ui.mode==='architectural'){U.uReal.value=s==='real'?1:0;applyLook();}syncUI();if(s==='photos')showPhoto();else if(s==='pano')showPano();else setView();}
 function applyLook(){const real=ui.mode==='architectural'&&ui.sub.architectural==='real';U.uReal.value=real?1:0;scene.background=new THREE.Color(real?'#dfe6ec':'#f4f6f8');R.toneMappingExposure=real?1.12:1.05;hemi.intensity=real?.7:.85;sun.intensity=real?1.45:1.15;}
 const CAP={architectural:{model:'Architectural 3D · shared geometry',real:'Realistic 3D · concrete grain & formwork, sun shadows',photos:'Supplied reference images',pano:'Lifelike 360° · ray-traced views with indicative surroundings'},structural:{all:'Above and below ground · Rev '+NM_VAR.rev+' structural model',super:'Above ground · Rev '+NM_VAR.rev+' structural model',foundation:'Below ground · piles, caps, grade beams, tanks'},plumbing:{all:'All plumbing systems · structure and rooms as context',drain:'Soil, waste, vent and GF drainage',water:'Rising main, roof tank, rack, drops, runs and chases',rain:'Rainwater pipes, storm drains, LPG'}};
-function syncUI(){setActive(modeSeg,ui.mode);revRow.hidden=ui.mode!=='structural';wallRow.hidden=ui.mode==='plumbing';for(const k in subSegs){subSegs[k].hidden=k!==ui.mode||k==='architectural';setActive(subSegs[k],ui.sub[k]);}
+function syncUI(){if(ui.mode==='architectural'&&ui.planDisplay==='drawing')ui.planDisplay='model';setActive(modeSeg,ui.mode);revRow.hidden=ui.mode!=='structural';wallRow.hidden=ui.mode==='plumbing';for(const k in subSegs){subSegs[k].hidden=k!==ui.mode||k==='architectural';setActive(subSegs[k],ui.sub[k]);}
  caption.textContent=CAP[ui.mode][ui.sub[ui.mode]];
  const photos=ui.mode==='architectural'&&ui.sub.architectural==='photos';const pano=ui.mode==='architectural'&&ui.sub.architectural==='pano';blk3d.hidden=photos||pano;blkPh.hidden=!photos;blkPano.hidden=!pano;panoSeg.querySelectorAll('button').forEach(b=>{b.disabled=!PANO_AVAIL.includes(panoFile(b.dataset.v));});setActive(panoSeg,ui.pano);host.querySelectorAll(':scope>details.top55').forEach(d=>d.hidden=pano);
- fillFloors();fsel.value=ui.floor;setActive(viewSeg,ui.view);planSeg.hidden=ui.view!=='plan';setActive(planSeg,ui.planDisplay==='drawing'?'drawing':ui.planAngle);
+ fillFloors();fsel.value=ui.floor;setActive(viewSeg,ui.view);planSeg.hidden=ui.view!=='plan';setActive(planSeg,ui.planDisplay==='drawing'?'drawing':ui.planAngle);{const db=planSeg.querySelector('button[data-v="drawing"]');if(db)db.style.display=ui.mode==='architectural'?'none':'';}
  pbRow.hidden=!(ui.mode==='architectural'&&ui.floor!=='all'&&ui.floor!=='Foundation'&&(ui.view==='plan'&&ui.planDisplay!=='drawing'||ui.view!=='plan'&&ui.framing==='isolated'&&ui.floor!=='Roof'));pbc.checked=!!ui.planBeams;
  secRow.hidden=secSeg.hidden=ui.view!=='section';ssel.value=ui.section;setActive(secSeg,ui.sectionDisplay);
  dirP.hidden=!(ui.view==='perspective'||(ui.view==='plan'&&ui.planAngle==='3d'));setActive(dirP,ui.dir);dirE.hidden=ui.view!=='elevation';setActive(dirE,ui.edir);
@@ -1965,7 +1967,7 @@ if(RB_META){// =================================================================
 const RM=RB_META;const KM=1/0.3048;                         // metres -> feet
 const rb$=id=>document.getElementById(id);
 const rbPanel=rb$('rbPanel');
-ui.rb=true;
+ui.rb=!(location.hash||'').toLowerCase().split('-').includes('concrete');
 HOOK.rbOn=()=>ui.mode==='structural'&&ui.rb;
 let rbReady=false;
 const rbBin=Uint8Array.from(atob(RB_B64),c=>c.charCodeAt(0));
