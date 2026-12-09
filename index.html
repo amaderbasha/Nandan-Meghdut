@@ -2451,6 +2451,17 @@ function stairTurnSteps(){const Ly=L.get('RC — Stairs & landings');if(!Ly)retu
  return n;}
 window.__stairSteps=stairTurnSteps();
 
+// 10 Dec (owner): the 3 risers from the GF lift / stair lobby up to the stair's first landing (SA-05 'UP 3 R')
+function gfLobbySteps(){const Ly=L.get('RC — Stairs & landings');if(!Ly)return 0;const m=Ly.meshes.find(q=>q.userData.storey==='GF');if(!m)return 0;
+ const R=6.78,G=8.875,yN=550,top=FFL.GF+3*R-2,x0=314,x1=362;let n=0;
+ for(const k of [1,2]){const s0=yN-(3-k)*G,s1=s0+G,ht=top-(3-k)*R,bot=FFL.GF-6;
+  const g=new THREE.BoxGeometry((x1-x0)/FT,(ht-bot)/FT,G/FT);g.translate((x0+x1)/2/FT,(ht+bot)/2/FT,(s0+s1)/2/FT);
+  const G2=new THREE.BufferGeometry();G2.setAttribute('position',new THREE.BufferAttribute(new Float32Array(g.attributes.position.array),3));G2.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array),1));G2.computeBoundingBox();G2.computeBoundingSphere();g.dispose();
+  const q=new THREE.Mesh(G2,m.material);q.castShadow=m.castShadow;q.receiveShadow=true;q.matrixAutoUpdate=false;q.userData={layer:m.userData.layer,storey:'GF',mem:null,color:m.userData.color,mc:m.userData.mc};
+  scene.add(q);Ly.meshes.push(q);n++;}
+ return n;}
+window.__gfSteps=gfLobbySteps();
+
 // 9 Dec (owner): Brick option - north planter walls under the windows and the terrace are brick (external-wall layer)
 function northPlinthBrick(){if(NM_VAR.opt!=='B')return 0;const W=L.get('S-15 — RC façade infill panels');if(!W)return 0;let n=0;
  const R=L.get('North planter rims — 18 in, flush with C1/C2/C3');if(R){for(const m of R.meshes){m.userData.layer=W.meshes[0]?W.meshes[0].userData.layer:'S-15 — RC façade infill panels';W.meshes.push(m);n++;}R.meshes.length=0;R.count=0;}
