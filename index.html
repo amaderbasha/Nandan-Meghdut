@@ -281,6 +281,19 @@ main.rb{grid-template-columns:280px minmax(0,1fr) 326px}
  #modeTabs button.active{background:#23465f;border-color:#23465f;color:#fff}
  body{padding-top:calc(62px + env(safe-area-inset-top,0px))}
 }
+
+#walkBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:calc(100% - 24px);box-sizing:border-box;background:rgba(255,255,255,.96);border:1px solid #d2dce4;border-radius:8px;padding:7px 10px;box-shadow:0 2px 10px #1f354818;font:12px Arial,sans-serif;color:#2c4254}
+#walkBar b{color:#183b55;font-size:12.5px}
+#walkBar .wk{color:#5f7282}
+#walkBar button{font:600 11.5px Arial,sans-serif;padding:5px 10px;border:1px solid #cdd7df;border-radius:5px;background:#fff;color:#183b55;cursor:pointer}
+#walkBar button.pri{background:#183b55;border-color:#183b55;color:#fff}
+#walkPad{position:absolute;left:16px;bottom:16px;width:116px;height:116px;border-radius:50%;z-index:6;background:rgba(255,255,255,.55);border:1px solid rgba(24,59,85,.35);touch-action:none}
+#walkPad div{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(24,59,85,.72);pointer-events:none}
+#stage.walking canvas#c{cursor:grab;touch-action:none}
+#stage.walking #orient,#stage.walking #orientT{display:none}
+@media (max-width:640px){#walkBar{font-size:11px;padding:5px 8px;gap:3px 6px;top:6px}#walkBar .wk{flex-basis:100%;text-align:center;order:3}#walkBar button{padding:4px 8px;font-size:11px}}
+#ui55 button.walk55{width:100%;margin-top:6px;min-height:34px;border:1px solid #cdd7df;border-radius:7px;background:#fff;color:#183b55;font-size:12px;font-weight:600;cursor:pointer}
+#ui55 button.walk55.active{background:#183b55;border-color:#183b55;color:#fff}
 </style>
 <header><h1>Nandan Meghdut — Interactive 3D | Coordinated model</h1><div class="meta" id="metaLine">G+8 · Architectural, structural &amp; plumbing · One shared geometry · <span id="nmVarLbl">Structure Rev 2.1</span> · 5 Dec 2026 · Coordination review model</div></header>
 <main>
@@ -327,7 +340,7 @@ main.rb{grid-template-columns:280px minmax(0,1fr) 326px}
 <p class="hint55">Bars are drawn from the member schedules and bar bending schedule with the drawing rules on the sheets; the drawings and the bar bending schedule govern. Click a bar to inspect it.</p>
 </div></aside>
 <section class="panel"><div class="paneLabel"><span id="modelLabel"></span><span class="sub" id="stats"></span></div>
-<div id="stage"><canvas id="c" aria-label="Interactive 3D coordination model"></canvas><div id="labels"></div><div id="hint" hidden></div><div id="orientT">ORIENTATION</div><canvas id="orient" width="260" height="260" aria-hidden="true"></canvas><div id="card" hidden></div>
+<div id="stage"><canvas id="c" aria-label="Interactive 3D coordination model"></canvas><div id="labels"></div><div id="hint" hidden></div><div id="orientT">ORIENTATION</div><canvas id="orient" width="260" height="260" aria-hidden="true"></canvas><div id="card" hidden></div><div id="walkBar" hidden></div><div id="walkPad" hidden><div></div></div>
 <div id="panoPane"><canvas id="panoC" aria-label="360-degree view; drag to look around"></canvas><div id="panoHint">Drag to look around · pinch to zoom</div><div id="panoNote"></div><div id="panoLoad" hidden>Loading the 360° view…</div></div><div id="photoPane"><img id="photoImg" alt="Supplied reference image"><div id="photoNote"></div></div>
 <div id="drawingPane"><div class="drawTools"><button id="dMinus" aria-label="Zoom out">−</button><button id="dFit">Fit</button><button id="dPlus" aria-label="Zoom in">+</button><span id="dZoom"></span><span id="dLabel" style="margin-left:8px;font-weight:600"></span></div><div id="drawingScroll"><img id="drawImg" alt="Issued drawing" draggable="false"></div></div>
 <div id="loading">Opening the coordinated model…</div></div></section>
@@ -1618,7 +1631,7 @@ function apply(){
  }
  if(ui.mode==='architectural'){const TC=L.get('RC — Toilet ceiling slabs');if(TC){if(!window._tcGlass){window._tcGlass=new THREE.MeshStandardMaterial({color:new THREE.Color('#dcd6cc').convertSRGBToLinear(),transparent:true,opacity:.18,depthWrite:false,roughness:.9});}for(const m of TC.meshes){m.material=window._tcGlass;m.castShadow=false;m.renderOrder=2;}}}
  raiseTops();raiseDoors();ensureEdges();const LC=L.get('Lift car (MRL)');if(LC)for(const m of LC.meshes){const e=m.userData.edge;if(e){e.position.y=m.position.y;e.updateMatrix();}}
- refreshTree();updateLabels(true);stats();
+ refreshTree();updateLabels(true);stats();if(WALK&&WALK.on)WALK.dirty=true;
 }
 
 // 9 Dec (owner): an isolated floor with its top open (or a plan) is cut at the top of the beams over it - partitions, columns, concrete
@@ -1672,7 +1685,7 @@ const DIRS={NW:[-1,-1],NE:[1,-1],SE:[1,1],SW:[-1,1]}, EDIR={N:[0,-1],S:[0,1],E:[
 let anim=null;
 function flyTo(pos,target,up){const p0=cam.position.clone(),t0=(cam===persp?ctl:octl).target.clone(),st=performance.now();anim=now=>{const u=Math.min((now-st)/650,1),e=u*u*(3-2*u);cam.position.lerpVectors(p0,pos,e);(cam===persp?ctl:octl).target.lerpVectors(t0,target,e);if(up)cam.up.copy(up);if(u>=1)anim=null;};}
 function useCam(o){cam=o?ortho:persp;ctl.enabled=!o;octl.enabled=!!o;}
-function setView(instant){
+function setView(instant){if(WALK&&!WALK.keep&&!(WALK.pending&&ui.view==='plan'))WALK.cancel();
  const b=focusBox(),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3());
  clipCut.constant=1e4;clipCut.normal.set(1,0,0);
  // plan cut / section cut
@@ -1732,7 +1745,7 @@ canvas.addEventListener('pointerup',e=>{canvas.style.cursor=ui.measure?'crosshai
 function hitAt(e){const r=canvas.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);
  const objs=[];if(hlMesh)objs.push(hlMesh);for(const [,Ly] of L)for(const m of Ly.meshes)if(m.visible&&!(m.material.transparent&&m.material.opacity<.2))objs.push(m);
  const hits=ray.intersectObjects(objs,false);return hits.find(h=>R.clippingPlanes.every(p=>p.distanceToPoint(h.point)>=-1e-3));}
-function pick(e){const h=hitAt(e);if(HOOK.pick&&HOOK.pick(e,h))return;
+function pick(e){const h=hitAt(e);if(WALK&&WALK.pick(e,h))return;if(HOOK.pick&&HOOK.pick(e,h))return;
  if(ui.measure){if(!h)return;measurePts.push(h.point.clone());if(measurePts.length>2)measurePts=[h.point.clone()];drawMeasure();return;}
  if(!h){card.hidden=true;return;}
  const o=h.object;let html='';
@@ -1774,7 +1787,7 @@ up.onclick=()=>{const O=ui.mode==='architectural'?['GF','1F','2F','Roof']:FORDER
 dn.onclick=()=>{const O=ui.mode==='architectural'?['GF','1F','2F','Roof']:FORDER;const i=O.indexOf(ui.floor);ui.floor=i<0?'Roof':O[Math.max(i-1,0)];if(ui.framing==='whole'){ui.framing='isolated';ui.openTop=true;}syncUI();setView();};
 floorRow.append(fl,fsel,up,dn);blk3d.append(floorRow);
 const fchips=seg([['all','All'],['GF','GF'],['2F','Land owner'],['1F','Developer'],['Roof','Roof']].map(([v,tx])=>[v,tx,()=>{fsel.value=v;fsel.onchange();}]),'seg55 fchips55');fchips.setAttribute('aria-label','Floor');blk3d.append(fchips);
-const viewSeg=seg([['perspective','Perspective',()=>{ui.view='perspective';syncUI();setView();}],['elevation','Elevation',()=>{ui.view='elevation';syncUI();setView();}],['plan','Plan',()=>{ui.view='plan';if(ui.floor==='all'){ui.floor='1F';}syncUI();setView();}],['section','Section',()=>{ui.view='section';syncUI();setView();}]]);blk3d.append(viewSeg);
+const viewSeg=seg([['perspective','Perspective',()=>{ui.view='perspective';syncUI();setView();}],['elevation','Elevation',()=>{ui.view='elevation';syncUI();setView();}],['plan','Plan',()=>{ui.view='plan';if(ui.floor==='all'){ui.floor='1F';}syncUI();setView();}],['section','Section',()=>{ui.view='section';syncUI();setView();}]]);blk3d.append(viewSeg);const walkBtn=el('button','walk55','Walk through');walkBtn.type='button';walkBtn.onclick=()=>WALK.on||WALK.pending?(WALK.cancel(),ui.view='perspective',syncUI(),setView()):WALK.choose();blk3d.append(walkBtn);
 const planSeg=seg([['3d','3D plan',()=>{ui.planAngle='3d';ui.planDisplay='model';syncUI();setView();}],['top','Top-down',()=>{ui.planAngle='top';ui.planDisplay='model';syncUI();setView();}],['drawing','Drawing',()=>{ui.planDisplay='drawing';syncUI();showDrawing();}]]);blk3d.append(planSeg);
 const pbRow=el('label','leaf55');const pbc=el('input');pbc.type='checkbox';pbc.checked=true;pbc.onchange=()=>{ui.planBeams=pbc.checked;apply();};pbRow.append(pbc,document.createTextNode('Beams over this floor'));blk3d.append(pbRow);
 const secRow=el('div','row55');const sl=el('label',null,'Section');const ssel=el('select');CUTS.forEach(c=>{const o=el('option',null,c[1]);o.value=c[0];ssel.append(o);});ssel.onchange=()=>{ui.section=ssel.value;syncUI();setView();if(ui.sectionDisplay==='drawing')showDrawing();};secRow.append(sl,ssel);blk3d.append(secRow);
@@ -1918,7 +1931,7 @@ function nmHash(){try{if(document.getElementById('loading'))return;const v=NM_VA
 function syncUI(){if(ui.mode==='architectural'&&ui.planDisplay==='drawing')ui.planDisplay='model';nmHash();setActive(modeSeg,ui.mode);revRow.hidden=ui.mode!=='structural';wallRow.hidden=ui.mode==='plumbing';for(const k in subSegs){subSegs[k].hidden=k!==ui.mode||k==='architectural';setActive(subSegs[k],ui.sub[k]);}
  caption.textContent=CAP[ui.mode][ui.sub[ui.mode]];
  const photos=ui.mode==='architectural'&&ui.sub.architectural==='photos';const pano=ui.mode==='architectural'&&ui.sub.architectural==='pano';blk3d.hidden=photos||pano;blkPh.hidden=!photos;blkPano.hidden=!pano;panoSeg.querySelectorAll('button').forEach(b=>{b.disabled=!PANO_AVAIL.includes(panoFile(b.dataset.v));});setActive(panoSeg,ui.pano);host.querySelectorAll(':scope>details.top55').forEach(d=>d.hidden=pano);
- fillFloors();fsel.value=ui.floor;setActive(viewSeg,ui.view);planSeg.hidden=ui.view!=='plan';setActive(planSeg,ui.planDisplay==='drawing'?'drawing':ui.planAngle);{const db=planSeg.querySelector('button[data-v="drawing"]');if(db)db.style.display=ui.mode==='architectural'?'none':'';}
+ fillFloors();fsel.value=ui.floor;setActive(viewSeg,WALK&&(WALK.on||WALK.pending)?'walk':ui.view);{const wo=!!(WALK&&(WALK.on||WALK.pending));walkBtn.classList.toggle('active',wo);walkBtn.setAttribute('aria-pressed',wo);walkBtn.textContent=wo?'Leave walk-through':'Walk through';}planSeg.hidden=ui.view!=='plan';setActive(planSeg,ui.planDisplay==='drawing'?'drawing':ui.planAngle);{const db=planSeg.querySelector('button[data-v="drawing"]');if(db)db.style.display=ui.mode==='architectural'?'none':'';}
  pbRow.hidden=!(ui.mode==='architectural'&&ui.floor!=='all'&&ui.floor!=='Foundation'&&(ui.view==='plan'&&ui.planDisplay!=='drawing'||ui.view!=='plan'&&ui.framing==='isolated'&&ui.floor!=='Roof'));pbc.checked=!!ui.planBeams;
  secRow.hidden=secSeg.hidden=ui.view!=='section';ssel.value=ui.section;setActive(secSeg,ui.sectionDisplay);
  dirP.hidden=!(ui.view==='perspective'||(ui.view==='plan'&&ui.planAngle==='3d'));setActive(dirP,ui.dir);dirE.hidden=ui.view!=='elevation';setActive(dirE,ui.edir);
@@ -1961,7 +1974,114 @@ dScroll.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey&&Math.abs(e.delta
 function stats(){HOOK.stats&&HOOK.stats();let n=0;for(const [,Ly] of L)for(const m of Ly.meshes)if(m.visible)n++;$('stats').textContent=`${META.pipes.length} pipes · ${META.members.length} structural members · ${n} visible parts`;}
 // ------------------------------------------------------------------ loop
 function size(){const w=stage.clientWidth,h=stage.clientHeight;if(canvas.width!==Math.floor(w*R.getPixelRatio())||canvas.height!==Math.floor(h*R.getPixelRatio())){R.setSize(w,h,false);persp.aspect=w/h;persp.updateProjectionMatrix();const a=w/h,hh=(ortho.top-ortho.bottom);ortho.left=-hh*a/2;ortho.right=hh*a/2;ortho.updateProjectionMatrix();}}
-function loop(now){requestAnimationFrame(loop);if(ui.mode==='architectural'&&ui.sub.architectural==='pano')return;if(anim)anim(now);(cam===persp?ctl:octl).update();size();R.render(scene,cam);updateLabels();HOOK.frame&&HOOK.frame();if(ui.axes)drawOrient();}
+
+// ------------------------------------------------------------------ 10 Dec (owner): walk-through
+var WALK=(()=>{
+ const W={on:false,pending:false,keep:false,dirty:false};
+ const EYE=5.25,RAD=.85,STEP=1.15,SPEED=4.6,FAST=10,GRAV=32,CELL=2;   // feet, feet per second
+ const NOCOL=new Set(['Interior doors & jambs','Internal sliding door frames','Internal sliding door glazing','Patio sliding-door glazing','Patio door and balustrade frames','GF — Entrance sliding & pedestrian gate','Roof access door (west — north of ladder)','North planter greenery','Patio planting 1','Patio planting 2','Patio planting 3','Patio ceiling light','Elevation levels']);
+ const bar=$('walkBar'),pad=$('walkPad'),knob=pad.firstElementChild;
+ const coarse=matchMedia('(pointer: coarse)').matches;
+ let T=null,G=null,stamp=null,qn=0,STR=null,lastStair=false;const SKIP={stair:false};const STAIR=new Set(['RC — Stairs & landings','RC — Floor slabs','RC — GF slab','Floor / roof finish — 2 in above structural slab','GF — Reception and lobby floor finish','GF — Prayer and ablution floor finish','GF — Guard room floor slab','GF — West parking apron','Patio floor finish','Site — north and side paving','Site — north and west footpaths and corner splay','Site — 14 ft entrance ramp (+2 ft rise)']);/* floors, landings and treads: climbable up to STEP_ST */const STEP_ST=1.7;   // triangles (9 floats each), cell -> triangle ids
+ const P={x:0,y:0,z:0},S={yaw:0,pitch:0,vy:0,last:0,st:''};
+ const key=(i,j,k)=>((i+4096)*8192+(k+4096))*512+(j+256);
+ function build(){const tris=[],stf=[];G=new Map();
+  for(const [n,Ly] of L){if(Ly.kind==='pipe'||NOCOL.has(n))continue;
+   const isSt=STAIR.has(n);for(const m of Ly.meshes){if(!m.visible||m.isInstancedMesh)continue;const mt=m.material;if(mt===ghostMat||mt===ghostWarm||(mt.transparent&&mt.opacity<.2))continue;
+    m.updateMatrixWorld(true);const e=m.matrixWorld.elements,ps=m.geometry.attributes.position.array,ix=m.geometry.index?m.geometry.index.array:null,nt=ix?ix.length/3:ps.length/9;
+    const id=e[0]===1&&e[5]===1&&e[10]===1&&!e[12]&&!e[13]&&!e[14];
+    for(let t=0;t<nt;t++){for(let c=0;c<3;c++){const v=(ix?ix[t*3+c]:t*3+c)*3;let x=ps[v],y=ps[v+1],z=ps[v+2];
+      if(!id){const X=e[0]*x+e[4]*y+e[8]*z+e[12],Y=e[1]*x+e[5]*y+e[9]*z+e[13],Z=e[2]*x+e[6]*y+e[10]*z+e[14];x=X;y=Y;z=Z;}tris.push(x,y,z);}stf.push(isSt?1:0);}}}
+  T=new Float32Array(tris);STR=Uint8Array.from(stf);const N=T.length/9;stamp=new Uint32Array(N);
+  for(let t=0;t<N;t++){const o=t*9;let a=Infinity,b=Infinity,c=Infinity,A=-Infinity,B=-Infinity,C=-Infinity;
+   for(let k=0;k<3;k++){const x=T[o+k*3],y=T[o+k*3+1],z=T[o+k*3+2];if(x<a)a=x;if(x>A)A=x;if(y<b)b=y;if(y>B)B=y;if(z<c)c=z;if(z>C)C=z;}
+   const i0=Math.floor(a/CELL),i1=Math.floor(A/CELL),j0=Math.floor(b/CELL),j1=Math.floor(B/CELL),k0=Math.floor(c/CELL),k1=Math.floor(C/CELL);
+   if((i1-i0+1)*(j1-j0+1)*(k1-k0+1)>200000)continue;
+   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++){const q=key(i,j,k);let l=G.get(q);if(!l){l=[];G.set(q,l);}l.push(t);}}
+  W.dirty=false;}
+ // nearest hit along a segment (origin o, unit direction d, length len) - Moller-Trumbore on the grid cells around the segment
+ function cast(ox,oy,oz,dx,dy,dz,len){if(!G)return Infinity;qn++;let best=Infinity;lastStair=false;
+  const ex=ox+dx*len,ey=oy+dy*len,ez=oz+dz*len;
+  const i0=Math.floor(Math.min(ox,ex)/CELL),i1=Math.floor(Math.max(ox,ex)/CELL),j0=Math.floor(Math.min(oy,ey)/CELL),j1=Math.floor(Math.max(oy,ey)/CELL),k0=Math.floor(Math.min(oz,ez)/CELL),k1=Math.floor(Math.max(oz,ez)/CELL);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++){const l=G.get(key(i,j,k));if(!l)continue;
+   for(const t of l){if(stamp[t]===qn)continue;stamp[t]=qn;if(SKIP.stair&&STR[t])continue;const o=t*9;
+    const ax=T[o],ay=T[o+1],az=T[o+2],e1x=T[o+3]-ax,e1y=T[o+4]-ay,e1z=T[o+5]-az,e2x=T[o+6]-ax,e2y=T[o+7]-ay,e2z=T[o+8]-az;
+    const px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(Math.abs(det)<1e-9)continue;const inv=1/det;
+    const sx=ox-ax,sy=oy-ay,sz=oz-az,u=(sx*px+sy*py+sz*pz)*inv;if(u<0||u>1)continue;
+    const qx=sy*e1z-sz*e1y,qy=sz*e1x-sx*e1z,qz=sx*e1y-sy*e1x,v=(dx*qx+dy*qy+dz*qz)*inv;if(v<0||u+v>1)continue;
+    const tt=(e2x*qx+e2y*qy+e2z*qz)*inv;if(tt>=0&&tt<=len&&tt<best){best=tt;lastStair=!!STR[t];}}}
+  return best;}
+ const ground=(x,y,z,down)=>{const t=cast(x,y,z,0,-1,0,down);return t===Infinity?null:y-t;};
+ const HTS=[1.8,2.3,2.8,3.4,4.5,5.6];/* above the feet: furniture, worktops, walls, heads */
+ function blocked(x,y,z,dx,dz,len){for(let i=0;i<HTS.length;i++){SKIP.stair=i===0;const hit=cast(x,y+HTS[i],z,dx,0,dz,len)<Infinity;SKIP.stair=false;if(hit)return true;}return false;}
+ function stepOK(x,y,z){const g=ground(x,y+STEP_ST,z,STEP_ST+80);if(g===null)return true;return g-y<=(lastStair?STEP_ST:STEP)+.02;}
+ function free(x,y,z){for(let a=0;a<8;a++){const c=Math.cos(a*Math.PI/4),s=Math.sin(a*Math.PI/4);if(blocked(x,y,z,c,s,RAD))return false;}return true;}
+ // ---------------------------------------------------------------- bar
+ function btn(t,fn,pri){const b=el('button',pri?'pri':null,t);b.type='button';b.onclick=fn;return b;}
+ function showBar(){bar.textContent='';
+  if(W.pending){bar.append(el('b',null,'Walk'),el('span','wk','Click on the plan where you want to stand. Use the Floor menu for another floor.'),btn('Cancel',()=>{W.cancel();ui.view='perspective';syncUI();setView();}));}
+  else if(W.on){const s=el('b',null,'');s.id='walkSt';bar.append(s,el('span','wk',coarse?'Pad to walk · drag to look':'W A S D or ↑ ↓ to walk · ← → or drag to turn · Shift to go faster · Esc to leave'),btn('New spot',()=>W.choose()),btn('Leave walk',()=>{W.cancel();ui.view='perspective';syncUI();setView();},true));}
+  bar.hidden=!(W.pending||W.on);pad.hidden=!(W.on&&coarse);stage.classList.toggle('walking',W.on);}
+ function msg(t){showBar();const s=el('b',null,t);s.style.color='#a3461b';bar.prepend(s);}
+ // ---------------------------------------------------------------- states
+ W.choose=()=>{const wasOn=W.on;W.cancel();W.pending=true;ui.view='plan';ui.planAngle='top';ui.planDisplay='model';
+  if(ui.floor==='all'||ui.floor==='Foundation')ui.floor=wasOn&&S.st&&S.st!=='Foundation'?S.st:'GF';if(ui.framing==='whole')ui.framing='isolated';
+  W.keep=true;syncUI();setView(true);W.keep=false;showBar();};
+ W.cancel=()=>{if(!W.on&&!W.pending)return;W.on=false;W.pending=false;ctl.enabled=cam===persp;persp.fov=34;persp.near=.5;persp.updateProjectionMatrix();resetPad();showBar();};
+ W.pick=(e,h)=>{if(W.on)return false;if(!W.pending)return false;
+  if(!h){msg('Click on a floor inside the plan.');return true;}
+  const fl=ui.floor,f0=(fl==='Roof'?FFL.RF:FFL[fl]||FFL.GF)/FT,x=h.point.x,z=h.point.z;
+  // all floors on, perspective, then the collision grid of what is shown
+  W.keep=true;ui.floor='all';ui.framing='whole';ui.view='perspective';syncUI();setView(true);W.keep=false;build();
+  let spot=null;
+  for(let r=0;r<=5&&!spot;r+=.5){const n=r?Math.max(8,Math.round(r*10)):1;for(let a=0;a<n&&!spot;a++){const cx=x+r*Math.cos(a/n*2*Math.PI),cz=z+r*Math.sin(a/n*2*Math.PI);
+    const g=ground(cx,f0+4,cz,9);if(g!==null&&g<f0+STEP&&g>f0-3&&free(cx,g,cz))spot=[cx,g,cz];}}
+  if(!spot){W.keep=true;ui.floor=fl;ui.view='plan';syncUI();setView(true);W.keep=false;msg('No room to stand there - click on an open part of the floor.');return true;}
+  W.pending=false;W.on=true;S.st='';P.x=spot[0];P.y=spot[1];P.z=spot[2];S.yaw=0;S.pitch=-.05;S.vy=0;S.last=0;
+  anim=null;useCam(false);ctl.enabled=false;persp.fov=68;persp.near=.25;persp.updateProjectionMatrix();card.hidden=true;showBar();place();return true;};
+ function place(){persp.position.set(P.x,P.y+EYE,P.z);persp.rotation.order='YXZ';persp.rotation.set(S.pitch,S.yaw,0);persp.up.set(0,1,0);
+  const st=storeyAt(P.y*FT+1);if(st!==S.st){S.st=st;const lab=st==='Roof'?'Roof':st==='Foundation'?'Below ground':st;const s=$('walkSt');if(s)s.textContent='Walking · '+lab;const ml=$('modelLabel');if(ml)ml.textContent=ml.textContent.split(' · ')[0]+' · Walk-through · '+lab;}}
+ // ---------------------------------------------------------------- input
+ const keys=new Set();
+ const typing=e=>{const t=e.target;return t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'||t.isContentEditable);};
+ addEventListener('keydown',e=>{if(!W.on&&!W.pending)return;if(typing(e))return;
+  if(e.key==='Escape'){W.cancel();ui.view='perspective';syncUI();setView();return;}
+  if(!W.on)return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Shift'].includes(k)){keys.add(k);e.preventDefault();}});
+ addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys.delete(k);if(k==='Shift')keys.delete('Shift');});
+ addEventListener('blur',()=>keys.clear());
+ let look=null;
+ canvas.addEventListener('pointerdown',e=>{if(!W.on)return;look={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ canvas.addEventListener('pointermove',e=>{if(!W.on||!look||look.id!==e.pointerId)return;const dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;
+  const k=(coarse?.006:.0045)*(34/persp.fov)*1.6;S.yaw+=dx*k;S.pitch=Math.max(-1.35,Math.min(1.35,S.pitch+dy*k));});
+ const endLook=e=>{if(look&&look.id===e.pointerId)look=null;};canvas.addEventListener('pointerup',endLook);canvas.addEventListener('pointercancel',endLook);
+ const J={id:null,x:0,y:0};
+ function resetPad(){J.id=null;J.x=J.y=0;knob.style.transform='';}
+ pad.addEventListener('pointerdown',e=>{try{pad.setPointerCapture(e.pointerId);}catch(_){}J.id=e.pointerId;padMove(e);e.preventDefault();});
+ function padMove(e){if(J.id!==e.pointerId)return;const r=pad.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}J.x=x;J.y=y;knob.style.transform=`translate(${x*R*.62}px,${y*R*.62}px)`;}
+ pad.addEventListener('pointermove',padMove);pad.addEventListener('pointerup',resetPad);pad.addEventListener('pointercancel',resetPad);
+ // ---------------------------------------------------------------- per frame
+ W.step=now=>{const dt=S.last?Math.min((now-S.last)/1000,.05):0;S.last=now;if(!(dt>0)){place();return;}if(W.dirty)build();
+  let f=0,r=0,turn=0;if(keys.has('w')||keys.has('ArrowUp'))f+=1;if(keys.has('s')||keys.has('ArrowDown'))f-=1;if(keys.has('d'))r+=1;if(keys.has('a'))r-=1;
+  if(keys.has('ArrowRight'))turn-=1;if(keys.has('ArrowLeft'))turn+=1;if(J.id!==null){f-=J.y;r+=J.x;}
+  S.yaw+=turn*1.9*dt;
+  const sp=(keys.has('Shift')?FAST:SPEED)*dt,fx=-Math.sin(S.yaw),fz=-Math.cos(S.yaw),rx=Math.cos(S.yaw),rz=-Math.sin(S.yaw);
+  let mx=(fx*f+rx*r),mz=(fz*f+rz*r);const ml=Math.hypot(mx,mz);
+  if(ml>1e-3){if(ml>1){mx/=ml;mz/=ml;}mx*=sp;mz*=sp;
+   const tryMove=(ax,az)=>{const l=Math.hypot(ax,az);if(l<1e-5)return false;if(blocked(P.x,P.y,P.z,ax/l,az/l,l+RAD))return false;if(!stepOK(P.x+ax+ax/l*.3,P.y,P.z+az+az/l*.3))return false;P.x+=ax;P.z+=az;return true;};
+   if(!tryMove(mx,mz)){if(!tryMove(mx,0))tryMove(0,mz);}}
+  // floor under the feet: climb steps up to STEP, fall from higher
+  const g=ground(P.x,P.y+STEP_ST,P.z,STEP_ST+80);
+  if(g!==null){if(S.vy===0&&g>=P.y-STEP_ST){P.y+=(g-P.y)*Math.min(1,dt*14);if(Math.abs(g-P.y)<.01)P.y=g;}
+   else{S.vy-=GRAV*dt;P.y+=S.vy*dt;if(P.y<=g){P.y=g;S.vy=0;}}}
+  place();};
+ W.box=(n,st)=>{const B=new THREE.Box3();const Ly=L.get(n);if(Ly)for(const m of Ly.meshes)if(!st||m.userData.storey===st){m.updateMatrixWorld(true);B.union(new THREE.Box3().setFromObject(m));}return B.isEmpty()?null:[B.min.x,B.min.y,B.min.z,B.max.x,B.max.y,B.max.z].map(v=>+v.toFixed(2));};
+ W.probe=(x,z,y,d)=>{if(!G||W.dirty)build();return ground(x,y,z,d||40);};
+ W.teleport=(x,y,z,yaw)=>{P.x=x;P.y=y;P.z=z;if(yaw!==undefined)S.yaw=yaw;S.vy=0;place();};
+ W.state=()=>({on:W.on,pending:W.pending,x:P.x,y:P.y,z:P.z,yaw:S.yaw,storey:S.st,tris:T?T.length/9:0,cells:G?G.size:0});
+ W.keysDown=k=>{keys.clear();(k||[]).forEach(x=>keys.add(x));};W.sim=(sec,k,yaw)=>{if(yaw!==undefined)S.yaw=yaw;W.keysDown(k);const out=[];let t=S.last||1;for(let i=0;i<sec*60;i++){t+=1000/60;W.step(t);if(i%30===29)out.push([+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)]);}W.keysDown([]);S.last=0;return out;};
+ window.nmWalk=W;return W;})();
+function loop(now){requestAnimationFrame(loop);if(ui.mode==='architectural'&&ui.sub.architectural==='pano')return;if(anim)anim(now);if(WALK&&WALK.on)WALK.step(now);else (cam===persp?ctl:octl).update();size();R.render(scene,cam);updateLabels();HOOK.frame&&HOOK.frame();if(ui.axes)drawOrient();}
 if(RB_META){// ================================================================== REINFORCEMENT (Structural mode): the reinforcement model's filters on the left
 // bars in metres (x east, up, S south) inside a group scaled to the scene's feet; its own translucent concrete follows its filters
 {
